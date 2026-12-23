@@ -1,7 +1,7 @@
 # Agent Tool Server Git Optimizer
 
 Read-only, bounded Git change orientation for coding agents, implemented as a thin
-[`@agent-tool-platform/runtime`](https://github.com/ashergarland/agent-tool-platform/tree/98ec8162fb11d5c04aee9e6f7b3625a472a0180d/packages/runtime)
+[`@agent-tool-platform/runtime`](https://github.com/ashergarland/agent-tool-platform/tree/4b1e9353d8c39748cc192d69e4d9c8cc319b0c03/packages/runtime)
 capability.
 
 It answers one question well: **what changed between two existing commits, and which files are
@@ -160,17 +160,14 @@ npm run test:coverage
 npm run build
 npm run openapi:emit
 npm run metadata:validate
+npm run deployment:validate
+npm run deployment:conformance
 npm run package:smoke
+npm run artifact:conformance
 npm audit --omit=dev --audit-level=high
 ```
 
-Deployment-contract validation uses the exact reviewed Platform source revision rather than a
-copied schema:
-
-```bash
-AGENT_TOOL_PLATFORM_CHECKOUT=/path/to/platform npm run deployment:validate
-AGENT_TOOL_PLATFORM_CHECKOUT=/path/to/platform npm run deployment:conformance
-```
+Deployment and local-artifact checks use the pinned published Platform packages.
 
 ## License
 

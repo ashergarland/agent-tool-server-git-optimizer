@@ -1,6 +1,7 @@
 import { spawn, spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { constants as fsConstants } from 'node:fs';
-import { access, mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { access, mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, isAbsolute, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -91,18 +92,22 @@ class McpClient {
     this.pending = new Map();
     this.nonProtocolOutput = [];
     this.stderr = '';
-    this.child = spawn(process.execPath, [entrypoint], {
-      cwd,
-      env: {
-        ...process.env,
-        NODE_ENV: 'test',
-        AUTH_MODE: 'disabled',
-        GIT_ALLOWED_ROOTS: '',
-        GIT_LOCAL_PATHS_ENABLED: 'true',
+    this.child = spawn(
+      process.platform === 'win32' ? process.execPath : entrypoint,
+      process.platform === 'win32' ? [entrypoint] : [],
+      {
+        cwd,
+        env: {
+          ...process.env,
+          NODE_ENV: 'test',
+          AUTH_MODE: 'disabled',
+          GIT_ALLOWED_ROOTS: '',
+          GIT_LOCAL_PATHS_ENABLED: 'true',
+        },
+        stdio: ['pipe', 'pipe', 'pipe'],
+        windowsHide: true,
       },
-      stdio: ['pipe', 'pipe', 'pipe'],
-      windowsHide: true,
-    });
+    );
     this.child.stdout.setEncoding('utf8');
     this.child.stderr.setEncoding('utf8');
     this.child.stdout.on('data', (chunk) => this.consume(chunk));
@@ -201,6 +206,7 @@ const createFixture = async (consumer, scratch) => {
     join(fixture, 'app.ts'),
     'export const value = Number(process.env.PORT ?? 8080);\n',
   );
+  await writeFile(join(fixture, 'second.ts'), 'export const second = true;\n');
   runGit(fixture, scratch, ['add', '--all']);
   runGit(fixture, scratch, ['commit', '--quiet', '--message', 'change']);
 
@@ -220,6 +226,28 @@ const createFixture = async (consumer, scratch) => {
   assert(/^count: 0$/mu.test(counts), 'Shared-clone fixture copied loose objects');
   assert(/^packs: 0$/mu.test(counts), 'Shared-clone fixture copied object packs');
   assert(/^alternate: /mu.test(counts), 'Shared-clone fixture has no alternate object database');
+};
+
+const snapshot = async (directory) => {
+  const files = [];
+  const visit = async (path, prefix = '') => {
+    const entries = await readdir(path, { withFileTypes: true });
+    for (const entry of entries.sort((a, b) => a.name.localeCompare(b.name))) {
+      const name = `${prefix}${entry.name}`;
+      const child = join(path, entry.name);
+      if (entry.isDirectory()) await visit(child, `${name}/`);
+      else if (entry.isFile()) {
+        files.push([
+          name,
+          createHash('sha256')
+            .update(await readFile(child))
+            .digest('hex'),
+        ]);
+      } else throw new Error(`Unexpected fixture entry: ${name}`);
+    }
+  };
+  await visit(directory);
+  return JSON.stringify(files);
 };
 
 const main = async () => {
@@ -316,7 +344,10 @@ const main = async () => {
     }
 
     await createFixture(consumer, temporaryRoot);
-    client = new McpClient(installedEntry, consumer);
+    const fixture = join(consumer, 'fixture');
+    await writeFile(join(fixture, 'app.ts'), 'uncommitted working tree change\n');
+    const before = await snapshot(fixture);
+    client = new McpClient(process.platform === 'win32' ? installedEntry : installedBin, consumer);
     const initialized = await client.initialize();
     assert(initialized.result?.serverInfo, 'Packed entrypoint returned no MCP server identity');
     assert(
@@ -344,13 +375,41 @@ const main = async () => {
       )}`,
     );
     const result = invocation.result?.structuredContent;
-    assert(result?.returnedFiles === 1, 'Packed tool returned the wrong file count');
-    assert(result.files?.[0]?.path === 'app.ts', 'Packed tool returned the wrong changed file');
+    assert(result?.returnedFiles === 2, 'Packed tool returned the wrong file count');
+    assert(
+      result.files?.some((file) => file.path === 'app.ts'),
+      'Packed tool missed the changed file',
+    );
+    assert(
+      result.files?.some((file) => file.path === 'second.ts'),
+      'Packed tool missed the added file',
+    );
     assert(
       !result.files.some((file) => file.path === 'deployment.yaml'),
       'Packed tool reported an unchanged file',
     );
     assert(result.truncated === false, 'Packed tool unexpectedly truncated its output');
+
+    const bounded = await client.request('tools/call', {
+      name: 'summarize_commit_diff',
+      arguments: { repositoryPath: 'fixture', targetRef: 'HEAD', maxFiles: 1 },
+    });
+    assert(bounded.result?.isError !== true, 'Bounded packed tool call failed');
+    assert(bounded.result?.structuredContent?.returnedFiles === 1, 'Packed tool ignored maxFiles');
+    assert(
+      bounded.result?.structuredContent?.truncated === true,
+      'Packed tool did not report truncation',
+    );
+
+    const escaped = await client.request('tools/call', {
+      name: 'summarize_commit_diff',
+      arguments: { repositoryPath: join(temporaryRoot, 'external-object-source') },
+    });
+    assert(escaped.result?.isError === true, 'Packed tool accepted an outside repository');
+    assert(
+      JSON.parse(escaped.result?.content?.[0]?.text ?? 'null')?.code === 'forbidden',
+      'Packed tool returned the wrong confinement error',
+    );
 
     const alternateInvocation = await client.request('tools/call', {
       name: 'summarize_commit_diff',
@@ -376,6 +435,7 @@ const main = async () => {
     assert(exit.code === 0, `Packed entrypoint exited with code ${String(exit.code)}`);
     assert(client.nonProtocolOutput.length === 0, 'Packed entrypoint wrote non-protocol stdout');
     assert(client.stderr === '', `Packed entrypoint wrote to stderr:\n${client.stderr}`);
+    assert((await snapshot(fixture)) === before, 'Packed tool modified the fixture repository');
 
     process.stdout.write(
       `Package smoke passed for ${packageName}@${candidate.version}: ` +
