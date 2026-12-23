@@ -92,18 +92,22 @@ class McpClient {
     this.pending = new Map();
     this.nonProtocolOutput = [];
     this.stderr = '';
-    this.child = spawn(process.execPath, [entrypoint], {
-      cwd,
-      env: {
-        ...process.env,
-        NODE_ENV: 'test',
-        AUTH_MODE: 'disabled',
-        GIT_ALLOWED_ROOTS: '',
-        GIT_LOCAL_PATHS_ENABLED: 'true',
+    this.child = spawn(
+      process.platform === 'win32' ? process.execPath : entrypoint,
+      process.platform === 'win32' ? [entrypoint] : [],
+      {
+        cwd,
+        env: {
+          ...process.env,
+          NODE_ENV: 'test',
+          AUTH_MODE: 'disabled',
+          GIT_ALLOWED_ROOTS: '',
+          GIT_LOCAL_PATHS_ENABLED: 'true',
+        },
+        stdio: ['pipe', 'pipe', 'pipe'],
+        windowsHide: true,
       },
-      stdio: ['pipe', 'pipe', 'pipe'],
-      windowsHide: true,
-    });
+    );
     this.child.stdout.setEncoding('utf8');
     this.child.stderr.setEncoding('utf8');
     this.child.stdout.on('data', (chunk) => this.consume(chunk));
@@ -343,7 +347,7 @@ const main = async () => {
     const fixture = join(consumer, 'fixture');
     await writeFile(join(fixture, 'app.ts'), 'uncommitted working tree change\n');
     const before = await snapshot(fixture);
-    client = new McpClient(installedEntry, consumer);
+    client = new McpClient(process.platform === 'win32' ? installedEntry : installedBin, consumer);
     const initialized = await client.initialize();
     assert(initialized.result?.serverInfo, 'Packed entrypoint returned no MCP server identity');
     assert(
