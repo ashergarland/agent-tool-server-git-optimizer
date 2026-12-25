@@ -8,6 +8,9 @@ It answers one question well: **what changed between two existing commits, and w
 worth inspecting next?** The name is historical; this capability summarizes changes and never
 optimizes or mutates a repository.
 
+See the [comparison and isolation specification](docs/capability-specification.md) for the
+observed contract, examples, evidence and open decisions.
+
 ## Tool behavior
 
 ### `summarize_commit_diff`
