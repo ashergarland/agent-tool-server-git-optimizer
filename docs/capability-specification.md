@@ -11,11 +11,11 @@ Tests and source are evidence, not approval. All rules below are **unassigned** 
 
 ## Coverage
 
-| Local rule | Observed public behavior | Representative evidence and gap |
-| --- | --- | --- |
-| [GIT-COMP-001](#git-comp-001--comparison) | The sole tool compares two existing revisions and reports bounded change evidence. | [Integration](../tests/integration/git.test.ts), [parsers](../tests/unit/parsers.test.ts), [synthetic benchmark](../tests/integration/benchmark-pr-1842.test.ts); not all combinations or transports are covered. |
-| [GIT-BOUND-001](#git-bound-001--boundary-and-isolation) | Local repository confinement, Git isolation and lifecycle scratch. | [Repository tests](../tests/unit/repository.test.ts), [scratch isolation](../tests/integration/scratch-isolation.test.ts); not proof for every filesystem or Git configuration. |
-| [GIT-RUN-001](#git-run-001--execution-and-readiness) | Local stdio package, prerequisites, readiness and recovery. | [Platform conformance](../tests/conformance/platform.test.ts), [profile conformance](../tests/conformance/profile.test.ts); no live deployment is established. |
+| Local rule                                              | Observed public behavior                                                           | Representative evidence and gap                                                                                                                                                                                   |
+| ------------------------------------------------------- | ---------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [GIT-COMP-001](#git-comp-001--comparison)               | The sole tool compares two existing revisions and reports bounded change evidence. | [Integration](../tests/integration/git.test.ts), [parsers](../tests/unit/parsers.test.ts), [synthetic benchmark](../tests/integration/benchmark-pr-1842.test.ts); not all combinations or transports are covered. |
+| [GIT-BOUND-001](#git-bound-001--boundary-and-isolation) | Local repository confinement, Git isolation and lifecycle scratch.                 | [Repository tests](../tests/unit/repository.test.ts), [scratch isolation](../tests/integration/scratch-isolation.test.ts); not proof for every filesystem or Git configuration.                                   |
+| [GIT-RUN-001](#git-run-001--execution-and-readiness)    | Local stdio package, prerequisites, readiness and recovery.                        | [Platform conformance](../tests/conformance/platform.test.ts), [profile conformance](../tests/conformance/profile.test.ts); no live deployment is established.                                                    |
 
 ## GIT-COMP-001 — Comparison
 
@@ -23,13 +23,13 @@ The only public tool is `summarize_commit_diff`. Its governing
 [input and output schemas](../src/tools/definitions.ts) are authoritative for shape and validation;
 [Git service](../src/services/git.ts) defines the observed comparison. Inputs:
 
-| Field | Default | Boundary |
-| --- | --- | --- |
-| `repositoryPath` | `.` | Nonempty string, at most 4096 characters; one existing repository beneath an allowed root. |
-| `baseRef` | Target's first parent | Optional nonempty commit-ish, at most 255 characters. A proven root target uses the empty tree with a warning. |
-| `targetRef` | `HEAD` | Nonempty commit-ish, at most 255 characters. |
-| `maxFiles` | Configured server ceiling | Integer 1–5000; the configured ceiling also applies. |
-| `whitespace` | `preserve` | `ignore-eol` ignores trailing end-of-line whitespace only. |
+| Field            | Default                   | Boundary                                                                                                       |
+| ---------------- | ------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `repositoryPath` | `.`                       | Nonempty string, at most 4096 characters; one existing repository beneath an allowed root.                     |
+| `baseRef`        | Target's first parent     | Optional nonempty commit-ish, at most 255 characters. A proven root target uses the empty tree with a warning. |
+| `targetRef`      | `HEAD`                    | Nonempty commit-ish, at most 255 characters.                                                                   |
+| `maxFiles`       | Configured server ceiling | Integer 1–5000; the configured ceiling also applies.                                                           |
+| `whitespace`     | `preserve`                | `ignore-eol` ignores trailing end-of-line whitespace only.                                                     |
 
 Both refs resolve to commits; changes run **base to target**, not the reverse, and rename detection
 is disabled. The result gives `baseCommit` (an empty-tree object ID for a root comparison),
@@ -54,12 +54,12 @@ The comparison excludes staged and uncommitted changes, arbitrary file reads, fu
 repository mutations. It neither fetches missing history nor invokes other capabilities.
 [Routing guidance](../src/tools/guidance.ts) offers hints; the downstream agent owns routing.
 
-| Context / input | Observable result | Evidence |
-| --- | --- | --- |
-| Synthetic PR fixture, explicit base and target | Three changed files, including `src/config.ts` and `src/routes/health.ts`; configuration and route signals are present; unchanged `deploy/service.yaml` is absent, with no truncation or ignored files. | [Benchmark](../tests/integration/benchmark-pr-1842.test.ts), [fixture](../tests/fixtures/pr-1842.json); not a live PR or diagnosis. |
-| A root commit with no `baseRef` | Empty-tree base and root-commit warning. | [Integration](../tests/integration/git.test.ts). |
-| Missing or non-commit ref | `bad_request`; use a valid existing commit-ish in the admitted repository and retry. This tool cannot fetch it. | [Service](../src/services/git.ts), [integration](../tests/integration/git.test.ts). |
-| `baseRef` begins with `-` or contains unsupported syntax | `bad_request`; provide a safe commit-ish, not Git options. | [Integration](../tests/integration/git.test.ts). |
+| Context / input                                          | Observable result                                                                                                                                                                                       | Evidence                                                                                                                            |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| Synthetic PR fixture, explicit base and target           | Three changed files, including `src/config.ts` and `src/routes/health.ts`; configuration and route signals are present; unchanged `deploy/service.yaml` is absent, with no truncation or ignored files. | [Benchmark](../tests/integration/benchmark-pr-1842.test.ts), [fixture](../tests/fixtures/pr-1842.json); not a live PR or diagnosis. |
+| A root commit with no `baseRef`                          | Empty-tree base and root-commit warning.                                                                                                                                                                | [Integration](../tests/integration/git.test.ts).                                                                                    |
+| Missing or non-commit ref                                | `bad_request`; use a valid existing commit-ish in the admitted repository and retry. This tool cannot fetch it.                                                                                         | [Service](../src/services/git.ts), [integration](../tests/integration/git.test.ts).                                                 |
+| `baseRef` begins with `-` or contains unsupported syntax | `bad_request`; provide a safe commit-ish, not Git options.                                                                                                                                              | [Integration](../tests/integration/git.test.ts).                                                                                    |
 
 **Open decisions and gaps:** Owner approval of observed defaults, filtering and limits remains open.
 The synthetic benchmark and parser tests do not establish agent selection, complete semantic
