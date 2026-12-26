@@ -2,6 +2,14 @@
 
 <!-- What changed and why? -->
 
+## Contract and evidence (advisory pilot)
+
+- [ ] Before implementation, proposed the specification delta and concrete positive and negative
+      acceptance examples, or explained why observable behavior is unchanged
+- [ ] Verified the examples and updated affected specification and operational docs in this PR
+- [ ] Recorded base and overlapping work, owner decisions, evidence and gaps, and affected
+      cross-repository owners and exact version or revision pins (or noted none)
+
 ## Validation
 
 - [ ] Formatting, linting, typechecking, tests/coverage, and build pass
